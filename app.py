@@ -37,10 +37,13 @@ data = load_data()
 first, last = data["month_end"].min(), data["month_end"].max()
 
 st.title("Internal displacement in Somalia")
+st.markdown("Built by Muse Abdiwali Hersi. [See the code on GitHub](https://github.com/musehersi/somalia-displacement-dashboard)")
 st.caption(
     f"UNHCR Protection and Return Monitoring Network (PRMN), {first:%B %Y} to "
     f"{last:%B %Y}. Figures count displacements, so a person who moved twice is "
-    f"counted twice. {last.year} covers January to {last:%B} only."
+    f"counted twice. {last:%B %Y} is the latest month in the PRMN file on HDX. "
+    "UNHCR publishes newer figures from the same network, now called PSMN, on its "
+    "[data portal](https://data.unhcr.org/en/country/som)."
 )
 
 # --- Filters. An empty filter means "no restriction". -----------------------
@@ -80,10 +83,12 @@ k2.metric(f"Main reason ({main_reason['share']:.0%})", main_reason["reason"])
 k3.metric(f"Peak month ({peak['individuals']:,.0f})", f"{peak['month_end']:%b %Y}")
 k4.metric(f"Top destination ({top_arrival['individuals']:,})", top_arrival["place"])
 k5.metric("Stayed in same district", f"{analysis.same_place_share(df, 'district'):.0%}")
+k5.caption("Share of all displacements that ended in the district where they began.")
 
 # --- Charts -----------------------------------------------------------------
 st.subheader("Displacements per month")
 show(charts.trend_chart(monthly), "trend")
+st.markdown("**Largest peaks**\n" + "".join(f"\n- {note}" for note in analysis.peak_notes(df)))
 
 left, right = st.columns(2)
 with left:

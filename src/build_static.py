@@ -12,6 +12,7 @@ from html import escape
 import analysis
 import charts
 
+REPO = "https://github.com/musehersi/somalia-displacement-dashboard"
 OUTPUT = analysis.ROOT / "docs/index.html"
 
 STYLE = """
@@ -30,6 +31,7 @@ p { margin: 0 0 8px; max-width: 75ch; }
 .card { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px;
         padding: 16px; min-width: 0; }
 .card strong { display: block; font-size: 1.6rem; line-height: 1.3; }
+ul { margin: 0; padding-left: 20px; }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 th, td { padding: 6px 12px; text-align: right; border-bottom: 1px solid #e6e6e6; }
@@ -37,17 +39,18 @@ th:first-child { text-align: left; }
 """
 
 
-def chart_card(title, figure, note=""):
-    """Wrap one chart in a titled box."""
+def chart_card(title, figure, note="", extra=""):
+    """Wrap one chart in a titled box. "extra" is HTML shown under the chart."""
     chart = figure.to_html(full_html=False, include_plotlyjs=False,
                            config={"displayModeBar": False, "responsive": True})
     note = f'<p class="note">{escape(note)}</p>' if note else ""
-    return f'<section class="card"><h2>{escape(title)}</h2>{note}{chart}</section>'
+    return f'<section class="card"><h2>{escape(title)}</h2>{note}{chart}{extra}</section>'
 
 
-def kpi_card(label, value):
-    """One headline number."""
-    return f'<div class="card">{escape(label)}<strong>{escape(value)}</strong></div>'
+def kpi_card(label, value, note=""):
+    """One headline number, with an optional line explaining it."""
+    note = f'<span class="note">{escape(note)}</span>' if note else ""
+    return f'<div class="card">{escape(label)}<strong>{escape(value)}</strong>{note}</div>'
 
 
 def year_table(df):
@@ -75,12 +78,16 @@ def main():
         kpi_card(f"Peak month ({peak['individuals']:,.0f})", f"{peak['month_end']:%b %Y}"),
         kpi_card(f"Top destination ({top_arrival['individuals']:,})", top_arrival["place"]),
         kpi_card("Stayed in same district",
-                 f"{analysis.same_place_share(df, 'district'):.0%}"),
+                 f"{analysis.same_place_share(df, 'district'):.0%}",
+                 "Share of all displacements that ended in the district where they began."),
     ])
     findings = "".join(
         f'<div class="card"><h2>{escape(title)}</h2><p>{escape(text)}</p></div>'
         for title, text in analysis.key_findings(df)
     )
+
+    peaks = "<h2>Largest peaks</h2><ul>" + "".join(
+        f"<li>{escape(note)}</li>" for note in analysis.peak_notes(df)) + "</ul>"
 
     # Four "top 10" charts: origin and destination, by region and by district.
     top_charts = "".join(
@@ -106,12 +113,15 @@ def main():
 </head>
 <body><main>
 <h1>Internal displacement in Somalia</h1>
+<p>Built by Muse Abdiwali Hersi. <a href="{REPO}">See the code on GitHub</a></p>
 <p class="note">UNHCR Protection and Return Monitoring Network (PRMN),
 {first:%B %Y} to {last:%B %Y}. Figures count displacements, so a person who moved
-twice is counted twice. {last.year} covers January to {last:%B} only.</p>
+twice is counted twice. {last:%B %Y} is the latest month in the PRMN file on HDX.
+UNHCR publishes newer figures from the same network, now called PSMN, on its
+<a href="https://data.unhcr.org/en/country/som">data portal</a>.</p>
 <div class="grid kpis">{kpis}</div>
 <div class="grid three">{findings}</div>
-<div class="grid">{chart_card("Displacements per month", charts.trend_chart(monthly))}</div>
+<div class="grid">{chart_card("Displacements per month", charts.trend_chart(monthly), extra=peaks)}</div>
 <div class="grid two">
 {chart_card("By reason", charts.reason_chart(reasons))}
 {chart_card("By year and reason", charts.yearly_chart(analysis.yearly_reasons(df)))}

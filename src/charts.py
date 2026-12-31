@@ -7,6 +7,7 @@ Plotly figure.
 
 import json
 
+import pandas as pd
 import plotly.graph_objects as go
 
 from analysis import REASONS, ROOT
@@ -42,7 +43,11 @@ def style(fig, height):
 
 
 def trend_chart(monthly):
-    """Line of people displaced per month, with the peak labelled."""
+    """Line of people displaced per month, with the peak labelled.
+
+    The axis ends at the last month with data, plus a small margin so the
+    first and last points are not cut in half.
+    """
     fig = go.Figure(go.Scatter(
         x=monthly["month_end"], y=monthly["individuals"],
         mode="lines+markers", line=dict(color=BLUE, width=2), marker=dict(size=4),
@@ -54,7 +59,10 @@ def trend_chart(monthly):
         text=f"Peak: {peak['month_end']:%b %Y}, {peak['individuals']:,.0f}",
     )
     fig.update_yaxes(rangemode="tozero", tickformat="~s")
-    fig.update_xaxes(showgrid=False, hoverformat="%B %Y")
+    margin = pd.Timedelta(days=20)
+    fig.update_xaxes(showgrid=False, hoverformat="%B %Y",
+                     range=[monthly["month_end"].min() - margin,
+                            monthly["month_end"].max() + margin])
     fig.update_layout(hovermode="x")
     return style(fig, 340)
 

@@ -72,6 +72,28 @@ def same_place_share(df, level):
     return df.loc[stayed, "individuals"].sum() / df["individuals"].sum()
 
 
+def peak_notes(df, n=3):
+    """One sentence on each of the n largest months, largest first.
+
+    Each note names the main reason, and the district that took in the most
+    people displaced for that reason.
+    """
+    monthly = df.groupby("month_end")["individuals"].sum().nlargest(n)
+    notes = []
+    for month, total in monthly.items():
+        in_month = df[df["month_end"] == month]
+        by_reason = in_month.groupby("reason")["individuals"].sum()
+        reason, people = by_reason.idxmax(), by_reason.max()
+        place = place_totals(in_month[in_month["reason"] == reason],
+                             "arrival", "district").iloc[0]
+        notes.append(
+            f"{month:%B %Y} ({total:,}): {people / total:.0%} {reason.lower()}. "
+            f"{place['place']} took in {place['individuals']:,} of these people, "
+            f"{place['individuals'] / total:.0%} of the month's total."
+        )
+    return notes
+
+
 def check_totals(df):
     """Check that every view adds up to the same number of people."""
     total = df["individuals"].sum()
@@ -163,6 +185,10 @@ def main():
     print("\nKEY FINDINGS")
     for number, (title, text) in enumerate(key_findings(df), start=1):
         print(f"{number}. {title}.\n   {text}")
+
+    print("\nLARGEST PEAKS")
+    for note in peak_notes(df):
+        print(f"- {note}")
 
 
 if __name__ == "__main__":

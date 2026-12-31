@@ -2,7 +2,7 @@
 
 A small data project that cleans, checks and maps UNHCR displacement data for
 Somalia. It shows when people were displaced, why, where they left and where they
-went. It is a personal portfolio project, not a UNHCR product.
+went. It is a personal portfolio project by Muse Abdiwali Hersi, not a UNHCR product.
 
 **[View the live dashboard](https://musehersi.github.io/somalia-displacement-dashboard/)**
 
@@ -87,6 +87,10 @@ Figures cover January 2016 to August 2023.
    18% of the national total. 84% came from other regions, led by Lower Shabelle
    with 980,275.
 
+The three largest months were all mainly floods, and Belet Weyne was hit hardest each
+time: October 2019 (363,358 displacements, 92% flood), May 2023 (345,149, 77% flood)
+and April 2020 (323,445, 87% flood).
+
 ## Limits of the data
 
 From UNHCR's [PRMN methodology note](https://data.unhcr.org/en/documents/download/53888)
@@ -101,7 +105,10 @@ From UNHCR's [PRMN methodology note](https://data.unhcr.org/en/documents/downloa
 
 Seen in this file:
 
-- **2023 stops in August**, so it cannot be compared with full years.
+- **2023 stops in August**, so it cannot be compared with full years. This is the latest
+  month in the HDX file. UNHCR has continued the monitoring under a new name, the
+  Protection and Solutions Monitoring Network (PSMN), and publishes newer figures on its
+  [data portal](https://data.unhcr.org/en/country/som).
 - **A few records carry much of the total.** 102 records of 10,000 people or more are
   0.2% of rows but 34% of displacement. The largest is 255,576 people in one row
   (Belet Weyne floods, May 2023).
