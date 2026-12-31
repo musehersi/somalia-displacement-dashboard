@@ -39,11 +39,10 @@ first, last = data["month_end"].min(), data["month_end"].max()
 st.title("Internal displacement in Somalia")
 st.markdown("Built by Muse Abdiwali Hersi. [See the code on GitHub](https://github.com/musehersi/somalia-displacement-dashboard)")
 st.caption(
-    f"UNHCR Protection and Return Monitoring Network (PRMN), {first:%B %Y} to "
+    f"UNHCR displacement monitoring data (PRMN, now called PSMN), {first:%B %Y} to "
     f"{last:%B %Y}. Figures count displacements, so a person who moved twice is "
-    f"counted twice. {last:%B %Y} is the latest month in the PRMN file on HDX. "
-    "UNHCR publishes newer figures from the same network, now called PSMN, on its "
-    "[data portal](https://data.unhcr.org/en/country/som)."
+    f"counted twice. Monitoring coverage changes over time, so compare years "
+    "with care."
 )
 
 # --- Filters. An empty filter means "no restriction". -----------------------
@@ -112,17 +111,18 @@ with right:
     arrivals = analysis.top_places(df, "arrival", level)
     show(charts.top_places_chart(arrivals), "top_arrival")
 if level == "district":
-    st.caption("PRMN records Banadir as one place, not as separate city districts.")
+    st.caption("UNHCR records Banadir as one place, not as separate city districts.")
 
 # --- The numbers behind the charts ------------------------------------------
 with st.expander("See the figures as a table"):
     st.dataframe(analysis.yearly_reasons(df), width="stretch")
-    st.download_button("Download the filtered records (CSV)",
+    st.download_button("Download the filtered data (CSV)",
                        df.to_csv(index=False).encode("utf-8"),
                        "somalia_displacement_filtered.csv", "text/csv")
 
 st.caption(
-    "Sources: UNHCR PRMN (CC BY) and OCHA Somalia boundaries (CC BY-IGO), via HDX. "
+    "Sources: UNHCR Somalia, Protection and Solutions Monitoring Network (PSMN), "
+    "dataset of December 2026, and OCHA Somalia boundaries (CC BY-IGO, via HDX). "
     "The boundaries and names shown do not imply official endorsement or "
     "acceptance by the United Nations."
 )

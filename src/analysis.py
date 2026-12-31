@@ -15,7 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-CLEAN_CSV = ROOT / "data/clean/prmn_displacement_clean.csv"
+CLEAN_CSV = ROOT / "data/clean/displacement_clean.csv"
 
 # Fixed order, so each reason keeps its place and colour in every chart.
 REASONS = ["Conflict", "Drought", "Flood", "Other"]
@@ -68,7 +68,9 @@ def top_places(df, side, level, n=10):
 
 def same_place_share(df, level):
     """Share of people who stayed inside the region or district they left."""
-    stayed = df[f"arrival_{level}"] == df[f"origin_{level}"]
+    arrival, origin = df[f"arrival_{level}"], df[f"origin_{level}"]
+    # Two unknown places are not the same place.
+    stayed = (arrival == origin) & (arrival != UNKNOWN)
     return df.loc[stayed, "individuals"].sum() / df["individuals"].sum()
 
 
@@ -121,17 +123,19 @@ def key_findings(df):
     """The three main findings. Every figure is calculated from the data."""
     total = df["individuals"].sum()
 
-    # 1. The biggest driver, and the year it hit hardest.
+    # 1. The biggest driver, and how the latest year compares with the one
+    #    before. Only the same months are compared, as the year is not over.
     reasons = reason_totals(df).set_index("reason")
-    drought = yearly_reasons(df)["Drought"]
-    year = drought.idxmax()
+    year, last_month = df["year"].max(), df["month_end"].max()
+    same_months = df[df["month_end"].dt.month <= last_month.month]
+    drought = yearly_reasons(same_months)["Drought"]
     year_total = df.loc[df["year"] == year, "individuals"].sum()
 
-    # 2. How far people move in floods compared with other reasons.
-    floods = df[df["reason"] == "Flood"]
-    flood_place = top_places(floods, "arrival", "district").iloc[0]
-    conflict_local = same_place_share(df[df["reason"] == "Conflict"], "district")
-    drought_local = same_place_share(df[df["reason"] == "Drought"], "district")
+    # 2. The largest month, and how far people move in floods.
+    top_two = df.groupby("month_end")["individuals"].sum().nlargest(2)
+    peak_month, peak = top_two.index[0], top_two.iloc[0]
+    local = {reason: same_place_share(df[df["reason"] == reason], "district")
+             for reason in REASONS}
 
     # 3. Who arrives in Banadir, the region that contains Mogadishu.
     banadir = df[df["arrival_region"] == "Banadir"]
@@ -141,22 +145,22 @@ def key_findings(df):
 
     return [
         (
-            "Drought displaced more people than conflict",
+            f"Drought is the biggest driver, and led again in {year}",
             f"Drought accounts for {reasons.loc['Drought', 'individuals']:,} "
             f"displacements ({reasons.loc['Drought', 'share']:.0%}), against "
-            f"{reasons.loc['Conflict', 'individuals']:,} for conflict "
-            f"({reasons.loc['Conflict', 'share']:.0%}). In {year} alone, drought "
-            f"caused {drought[year]:,}, or {drought[year] / year_total:.0%} of "
-            f"that year's total.",
+            f"{reasons.loc['Conflict', 'share']:.0%} for conflict and "
+            f"{reasons.loc['Flood', 'share']:.0%} for floods. From January to "
+            f"{last_month:%B} {year} it displaced {drought[year]:,}, "
+            f"{drought[year] / year_total:.0%} of all displacement, against "
+            f"{drought[year - 1]:,} in the same months of {year - 1}.",
         ),
         (
-            "Floods move people locally, drought and conflict move them further",
-            f"{same_place_share(floods, 'district'):.0%} of flood displacement "
-            f"stayed inside the same district, against {conflict_local:.0%} for "
-            f"conflict and {drought_local:.0%} for drought. {flood_place['place']} "
-            f"district alone took in {flood_place['individuals']:,}, or "
-            f"{flood_place['individuals'] / floods['individuals'].sum():.0%} of "
-            f"all flood displacement.",
+            "Floods are sudden and local",
+            f"{peak_month:%B %Y} was the largest month in the data, with {peak:,} "
+            f"displacements, {peak / top_two.iloc[1]:.1f} times the next largest. "
+            f"{local['Flood']:.0%} of flood displacement stayed inside the same "
+            f"district, against {local['Conflict']:.0%} for conflict and "
+            f"{local['Drought']:.0%} for drought.",
         ),
         (
             "Banadir (Mogadishu) is the main destination",

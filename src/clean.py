@@ -1,11 +1,11 @@
-"""Step 1: turn the raw UNHCR PRMN Excel file into one tidy CSV.
+"""Step 1: turn the raw UNHCR displacement file into one tidy CSV.
 
-Run from the project folder:  python src/clean.py
+Run from the project folder:  python src/clean.py   (takes about a minute)
 
-Reads   data/raw/unhcr-prmn-displacement-dataset.xlsx   (UNHCR PRMN)
-        data/raw/som_admin_boundaries.geojson.zip       (OCHA boundaries)
-Writes  data/clean/prmn_displacement_clean.csv          (one row per record)
-        data/clean/regions.geojson                      (light map outlines)
+Reads   data/raw/unhcr-prmn-displacement-dataset-2026-12.xlsx  (UNHCR)
+        data/raw/som_admin_boundaries.geojson.zip              (OCHA)
+Writes  data/clean/displacement_clean.csv  (one row per month, route, reason)
+        data/clean/regions.geojson         (light map outlines)
 
 No numbers are estimated or filled in. If a value cannot be fixed with
 certainty it is kept, labelled and printed.
@@ -17,33 +17,31 @@ import geopandas as gpd
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW_PRMN = ROOT / "data/raw/unhcr-prmn-displacement-dataset.xlsx"
+RAW_PRMN = ROOT / "data/raw/unhcr-prmn-displacement-dataset-2026-12.xlsx"
 RAW_BOUNDARIES = ROOT / "data/raw/som_admin_boundaries.geojson.zip"
-CLEAN_CSV = ROOT / "data/clean/prmn_displacement_clean.csv"
+CLEAN_CSV = ROOT / "data/clean/displacement_clean.csv"
 CLEAN_REGIONS = ROOT / "data/clean/regions.geojson"
 
 # Original column name -> short, consistent name.
 # "arrival" is where people are now; "origin" is where they left.
 COLUMN_NAMES = {
     "Month End": "month_end",
-    "Year Week": "year_week",
-    "Current (Arrival) Region": "arrival_region",
-    "Current (Arrival) District": "arrival_district",
-    "Previous (Departure) Region": "origin_region",
-    "Previous (Departure) District": "origin_district",
+    "CurrentMapRegion": "arrival_region",
+    "CurrentMapDistrict": "arrival_district",
+    "PreviousRegion": "origin_region",
+    "PreviousDistrict": "origin_district",
     "Reason": "reason",
-    "Current (Arrival) Priority Need": "priority_need",
-    "Number of Individuals": "individuals",
+    "TotalIndividuals": "individuals",
 }
 
 REASON_NAMES = {
     "Conflict/Insecurity": "Conflict",
-    "Drought related": "Drought",
+    "Drought": "Drought",
     "Flood": "Flood",
     "Other": "Other",
 }
 
-# PRMN spelling -> OCHA spelling, for places that are clearly the same.
+# UNHCR spelling -> OCHA spelling, for places that are clearly the same.
 DISTRICT_SPELLINGS = {
     "Baidoa": "Baydhaba",
     "Kismayo": "Kismaayo",
@@ -66,44 +64,51 @@ def load_raw():
     # Stop if UNHCR changes the layout, instead of producing wrong results.
     missing = set(COLUMN_NAMES) - set(df.columns)
     if missing:
-        raise ValueError(f"Columns missing from the PRMN file: {missing}")
+        raise ValueError(f"Columns missing from the UNHCR file: {missing}")
+
+    # Count repeated rows on ALL original columns, before any are removed.
+    count_repeats(df)
 
     df = df.rename(columns=COLUMN_NAMES)[list(COLUMN_NAMES.values())]
     report("2. Standardise column names", len(df), len(df))
     return df
 
 
+def count_repeats(df):
+    """Report repeated rows, but keep them.
+
+    Each row is one household or group report, without an ID. Two families
+    of the same size on the same route in the same week give identical rows,
+    so a repeat is not proof of a mistake.
+
+    This was tested against the older UNHCR file on HDX, which holds the same
+    data already added up. For routes with repeated rows, 97% of UNHCR's
+    totals match when repeats are kept, and none match when they are dropped.
+    """
+    repeats = df[df.duplicated()]
+    print(f"   Repeated rows: {len(repeats):,} "
+          f"({repeats['TotalIndividuals'].sum():,} people). Kept, see count_repeats().")
+
+
 def parse_values(df):
-    """Parse dates, shorten reason labels and check the people counts."""
+    """Check dates, shorten reason labels and remove rows with no people."""
     before = len(df)
 
-    # The dates are text in day/month/year order. A bad date raises an error.
-    df["month_end"] = pd.to_datetime(df["month_end"], format="%d/%m/%Y")
-    df["year"] = df["month_end"].dt.year
+    # Raises an error if any date cannot be read.
+    df["month_end"] = pd.to_datetime(df["month_end"])
 
     unexpected = set(df["reason"]) - set(REASON_NAMES)
     if unexpected:
         raise ValueError(f"Unexpected reasons: {unexpected}")
     df["reason"] = df["reason"].map(REASON_NAMES)
 
-    if df["individuals"].isna().any() or (df["individuals"] <= 0).any():
-        raise ValueError("Found missing, zero or negative people counts")
+    if df["individuals"].isna().any() or (df["individuals"] < 0).any():
+        raise ValueError("Found missing or negative people counts")
 
-    report("3. Parse dates, reasons, counts", before, len(df))
-    return df
+    # A record of 0 people adds nothing to any total.
+    df = df[df["individuals"] > 0].copy()
 
-
-def drop_duplicates(df):
-    """Drop rows that are identical in every column.
-
-    This runs BEFORE place names are fixed, on purpose. PRMN files some
-    Qardho records under two regions. Once the region is corrected, two pairs
-    of these rows happen to look identical, but they are separate counts, so
-    dropping them would lose real people.
-    """
-    before = len(df)
-    df = df.drop_duplicates().copy()
-    report("4. Drop exact duplicates", before, len(df))
+    report("3. Dates, reasons, empty records", before, len(df))
     return df
 
 
@@ -116,10 +121,9 @@ def fix_places(df, districts):
     for side in ["arrival", "origin"]:
         region, district = f"{side}_region", f"{side}_district"
 
-        # A place recorded as 0 is not a place. Keep the people, label it.
+        # Some places are blank. Keep the people and label the place.
         for column in [region, district]:
-            df[column] = df[column].astype(str).str.strip()
-            df[column] = df[column].replace("0", UNKNOWN)
+            df[column] = df[column].str.strip().fillna(UNKNOWN)
 
         df[district] = df[district].replace(DISTRICT_SPELLINGS)
 
@@ -141,7 +145,7 @@ def fix_places(df, districts):
                 print_places(unmatched, [column])
 
     print()
-    report("5. Fix region and district names", before, len(df))
+    report("4. Fix region and district names", before, len(df))
     return df
 
 
@@ -149,6 +153,20 @@ def print_places(df, columns):
     """Print rows and people for each combination of place names."""
     table = df.groupby(columns)["individuals"].agg(rows="size", people="sum")
     print("      " + table.reset_index().to_string(index=False).replace("\n", "\n      "))
+
+
+def combine(df):
+    """Add up records with the same month, route and reason.
+
+    The dashboard only needs these totals. It makes the file about ten times
+    smaller, and means no household-level records are published.
+    """
+    before = len(df)
+    keys = [column for column in df.columns if column != "individuals"]
+    df = df.groupby(keys, as_index=False)["individuals"].sum()
+    df.insert(1, "year", df["month_end"].dt.year)
+    report("5. Add up by month, route, reason", before, len(df))
+    return df
 
 
 def save_region_outlines():
@@ -176,8 +194,8 @@ def main():
     df = load_raw()
     raw_people = df["individuals"].sum()
     df = parse_values(df)
-    df = drop_duplicates(df)
     df = fix_places(df, districts)
+    df = combine(df)
 
     # Final check: cleaning must not silently gain or lose people.
     clean_people = df["individuals"].sum()
@@ -185,7 +203,6 @@ def main():
     print(f"People after clean: {clean_people:,} ({clean_people - raw_people:+,})")
 
     CLEAN_CSV.parent.mkdir(parents=True, exist_ok=True)
-    df = df.sort_values(["month_end", "year_week"], kind="stable")
     df.to_csv(CLEAN_CSV, index=False, date_format="%Y-%m-%d")
     print(f"Saved {CLEAN_CSV.relative_to(ROOT)} ({len(df):,} rows)")
     save_region_outlines()

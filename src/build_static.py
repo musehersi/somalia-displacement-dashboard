@@ -114,11 +114,9 @@ def main():
 <body><main>
 <h1>Internal displacement in Somalia</h1>
 <p>Built by Muse Abdiwali Hersi. <a href="{REPO}">See the code on GitHub</a></p>
-<p class="note">UNHCR Protection and Return Monitoring Network (PRMN),
+<p class="note">UNHCR displacement monitoring data (PRMN, now called PSMN),
 {first:%B %Y} to {last:%B %Y}. Figures count displacements, so a person who moved
-twice is counted twice. {last:%B %Y} is the latest month in the PRMN file on HDX.
-UNHCR publishes newer figures from the same network, now called PSMN, on its
-<a href="https://data.unhcr.org/en/country/som">data portal</a>.</p>
+twice is counted twice. Monitoring coverage changes over time, so compare years with care.</p>
 <div class="grid kpis">{kpis}</div>
 <div class="grid three">{findings}</div>
 <div class="grid">{chart_card("Displacements per month", charts.trend_chart(monthly), extra=peaks)}</div>
@@ -131,14 +129,14 @@ UNHCR publishes newer figures from the same network, now called PSMN, on its
     charts.region_map(analysis.place_totals(df, "arrival", "region")),
     "Banadir (Mogadishu) is the very small region on the south-east coast.")}</div>
 <div class="grid two">{top_charts}</div>
-<p class="note">PRMN records Banadir as one place, not as separate city districts.</p>
+<p class="note">UNHCR records Banadir as one place, not as separate city districts.</p>
 <div class="grid"><section class="card"><h2>Displacements by year and reason</h2>
 <div class="scroll">{year_table(df)}</div></section></div>
 <p class="note" style="margin-top:16px">Sources:
-<a href="https://data.humdata.org/dataset/somalia-internally-displaced-persons-idps">UNHCR
-PRMN</a> (CC BY) and
+<a href="https://unhcr.github.io/dataviz-somalia-prmn/">UNHCR Somalia, Protection and
+Solutions Monitoring Network (PSMN)</a>, dataset of December 2026, and
 <a href="https://data.humdata.org/dataset/cod-ab-som">OCHA Somalia boundaries</a>
-(CC BY-IGO), via HDX. The boundaries and names shown do not imply official endorsement
+(CC BY-IGO, via HDX). The boundaries and names shown do not imply official endorsement
 or acceptance by the United Nations. This is a personal portfolio project, not a UNHCR
 product.</p>
 </main>

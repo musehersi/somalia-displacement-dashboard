@@ -1,3 +1,6 @@
 .venv/
 __pycache__/
 .claude/
+# UNHCR's raw file has no stated licence, so it is not republished here.
+# The README says where to download it.
+data/raw/unhcr-prmn-displacement-dataset-2026-12.xlsx
