@@ -1,0 +1,7 @@
+# Light theme, so the page matches the white chart backgrounds.
+[theme]
+base = "light"
+primaryColor = "#257de0"
+
+[browser]
+gatherUsageStats = false
